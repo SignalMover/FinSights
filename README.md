@@ -24,9 +24,14 @@ databricks auth login --host <workspace-url> --profile Finsight
 
 The bundle's `dev` target uses the `Finsight` profile explicitly (never the CLI default).
 
-### Akahu tokens → Databricks secret scope
+### Akahu: connect your bank and get tokens
 
-Get the tokens from https://my.akahu.nz/developers (Personal App): the **App ID token** (`app_token_…`) and the **User access token** (`user_token_…`).
+1. Sign in at https://my.akahu.nz and connect your bank.
+2. Go to https://my.akahu.nz/developers and create a **Personal App**.
+3. Share the accounts you want to track with that app. The rolling mortgage account (Akahu type `LOAN`) **must** be included: the ingest fails on purpose if no `LOAN` account comes through with a balance.
+4. Copy the two tokens: the **App ID token** (`app_token_…`) and the **User access token** (`user_token_…`).
+
+### Akahu tokens → Databricks secret scope
 
 ```zsh
 databricks secrets create-scope akahu --profile Finsight
@@ -36,6 +41,17 @@ databricks secrets list-secrets akahu --profile Finsight            # shows key 
 ```
 
 Never put tokens on the command line as arguments: they end up in your shell history. Never commit them, print them or log them.
+
+The scope name defaults to `akahu`. To use a different one, set the `secret_scope` bundle variable, e.g. `databricks bundle deploy -t prod --var="secret_scope=my_scope"`, or change its default in `databricks.yml`.
+
+### Replacing a token
+
+If Akahu stops accepting a token (you revoked the app, re-created it, or had to re-authorise the bank connection), the daily job fails with an Akahu HTTP error (the token itself is never shown) and you get the failure email. Put the new value in and re-run:
+
+```zsh
+databricks secrets put-secret akahu user_token --profile Finsight   # and/or app_token; paste when prompted
+databricks bundle run finsight_daily -t prod
+```
 
 ### Optional: local copy of the tokens (macOS Keychain)
 
