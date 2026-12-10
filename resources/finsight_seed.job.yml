@@ -1,0 +1,20 @@
+resources:
+  jobs:
+    finsight_seed:
+      name: finsight_seed
+      # Manual only: reload the seed tables after uploading edited CSVs to the seed volume.
+      # No Akahu call. The gold views read the seed tables directly, so the dashboard
+      # reflects the new values as soon as this finishes.
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+      tasks:
+        - task_key: seed
+          notebook_task:
+            notebook_path: ../src/sql/20_seed.sql

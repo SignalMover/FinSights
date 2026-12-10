@@ -1,0 +1,7 @@
+match_type,pattern,budget_line,priority,note
+description,Example Law Firm%,(exclude),10,One-off transfer
+description,Example Employer Salary%,Salary 1,20,
+description,Debit Interest%,Rolling Mortgage,30,Interest: part of the surplus line
+merchant,Netflix,Netflix,40,
+nzfcc_category,Supermarkets and grocery stores,Food,90,
+nzfcc_category,Cafes and restaurants,Unbudgeted,90,

@@ -1,0 +1,35 @@
+bundle:
+  name: finsight
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog for all Finsight tables
+    default: workspace
+  schema:
+    description: Schema for all Finsight tables
+    default: finsight
+  secret_scope:
+    description: Databricks secret scope holding the Akahu tokens
+    default: akahu
+  warehouse_id:
+    description: SQL warehouse the dashboard runs on
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      profile: Finsight
+      # Development mode prefixes names with [dev <user>] and pauses the schedule: use for testing.
+
+  prod:
+    # The real daily run: schedule active, plain names. Same personal workspace.
+    mode: production
+    workspace:
+      profile: Finsight
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}

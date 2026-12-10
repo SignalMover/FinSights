@@ -1,0 +1,2 @@
+loan_name,account_name,principal,annual_rate,payment,periods_per_year,first_payment_date,start_date
+Rolling Mortgage,Example Home Loan,50000,0.06,800,26,2026-01-05,2025-12-29

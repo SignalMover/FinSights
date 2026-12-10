@@ -1,0 +1,55 @@
+resources:
+  jobs:
+    finsight_daily:
+      name: finsight_daily
+      # Serverless compute: no cluster definitions (Free Edition is serverless-only).
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"   # 06:00 every day
+        timezone_id: Pacific/Auckland
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+        - name: secret_scope
+          default: ${var.secret_scope}
+      tasks:
+        - task_key: setup_bronze
+          notebook_task:
+            notebook_path: ../src/sql/00_setup_bronze.sql
+
+        - task_key: ingest_akahu
+          depends_on:
+            - task_key: setup_bronze
+          notebook_task:
+            notebook_path: ../src/notebooks/01_ingest_akahu.py
+
+        - task_key: silver
+          depends_on:
+            - task_key: ingest_akahu
+          notebook_task:
+            notebook_path: ../src/sql/10_silver.sql
+
+        - task_key: seed
+          depends_on:
+            - task_key: setup_bronze
+          notebook_task:
+            notebook_path: ../src/sql/20_seed.sql
+
+        - task_key: gold_mortgage
+          depends_on:
+            - task_key: silver
+            - task_key: seed
+          notebook_task:
+            notebook_path: ../src/sql/30_gold_mortgage.sql
+
+        - task_key: gold_budget
+          depends_on:
+            - task_key: silver
+            - task_key: seed
+          notebook_task:
+            notebook_path: ../src/sql/40_gold_budget.sql

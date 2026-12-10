@@ -1,0 +1,702 @@
+{
+  "datasets": [
+    {
+      "name": "mortgage",
+      "displayName": "Rolling mortgage: schedule vs actual",
+      "queryLines": [
+        "SELECT balance_date, scheduled_balance, actual_balance, ahead_of_schedule\n",
+        "FROM v_mortgage_actual_vs_schedule\n",
+        "WHERE loan_name = 'Rolling Mortgage'"
+      ]
+    },
+    {
+      "name": "mortgage_now",
+      "displayName": "Rolling mortgage: latest position",
+      "queryLines": [
+        "SELECT balance_date AS as_at, scheduled_balance, actual_balance, ahead_of_schedule\n",
+        "FROM v_mortgage_actual_vs_schedule\n",
+        "WHERE loan_name = 'Rolling Mortgage' AND actual_balance IS NOT NULL\n",
+        "ORDER BY balance_date DESC\n",
+        "LIMIT 1"
+      ]
+    },
+    {
+      "name": "budget",
+      "displayName": "Budget vs actual by line",
+      "queryLines": [
+        "SELECT 'Scenario ' || scenario AS scenario, month, ",
+        "CASE month WHEN date_format(from_utc_timestamp(current_timestamp(), 'Pacific/Auckland'), 'yyyy-MM') THEN 'This month' WHEN date_format(add_months(from_utc_timestamp(current_timestamp(), 'Pacific/Auckland'), -1), 'yyyy-MM') THEN 'Last month' ELSE month END AS month_choice,\n",
+        "  budget_line, budget, actual, variance, round(100 * pct_used, 1) AS pct_used\n",
+        "FROM v_budget_vs_actual_monthly\n",
+        "WHERE line_type = 'expense' AND (budget <> 0 OR actual <> 0)"
+      ]
+    },
+    {
+      "name": "cashflow",
+      "displayName": "Cash flow by month",
+      "queryLines": [
+        "SELECT 'Scenario ' || scenario AS scenario, month, ",
+        "CASE month WHEN date_format(from_utc_timestamp(current_timestamp(), 'Pacific/Auckland'), 'yyyy-MM') THEN 'This month' WHEN date_format(add_months(from_utc_timestamp(current_timestamp(), 'Pacific/Auckland'), -1), 'yyyy-MM') THEN 'Last month' ELSE month END AS month_choice,\n",
+        "  income, expenses, remaining, round(100 * pct_remaining, 1) AS pct_remaining,\n",
+        "  budget_income, budget_expenses, budget_remaining, round(100 * budget_pct_remaining, 1) AS budget_pct_remaining\n",
+        "FROM v_cashflow_monthly"
+      ]
+    },
+    {
+      "name": "uncategorised",
+      "displayName": "Uncategorised transactions",
+      "queryLines": [
+        "SELECT txn_date, amount, description, merchant, nzfcc_category, txn_type, is_pending\n",
+        "FROM v_uncategorised_transactions\n",
+        "ORDER BY txn_date DESC"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "f_month",
+            "queries": [
+              {
+                "name": "q_budget",
+                "query": {
+                  "datasetName": "budget",
+                  "fields": [
+                    {
+                      "name": "month_choice",
+                      "expression": "`month_choice`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_cashflow",
+                "query": {
+                  "datasetName": "cashflow",
+                  "fields": [
+                    {
+                      "name": "month_choice",
+                      "expression": "`month_choice`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "month_choice",
+                    "displayName": "Month",
+                    "queryName": "q_budget"
+                  },
+                  {
+                    "fieldName": "month_choice",
+                    "displayName": "Month",
+                    "queryName": "q_cashflow"
+                  }
+                ]
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "This month"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Month"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "f_scenario",
+            "queries": [
+              {
+                "name": "q_budget",
+                "query": {
+                  "datasetName": "budget",
+                  "fields": [
+                    {
+                      "name": "scenario",
+                      "expression": "`scenario`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "q_cashflow",
+                "query": {
+                  "datasetName": "cashflow",
+                  "fields": [
+                    {
+                      "name": "scenario",
+                      "expression": "`scenario`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "scenario",
+                    "displayName": "Scenario",
+                    "queryName": "q_budget"
+                  },
+                  {
+                    "fieldName": "scenario",
+                    "displayName": "Scenario",
+                    "queryName": "q_cashflow"
+                  }
+                ]
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "Scenario 1"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Scenario"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "c_income",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cashflow",
+                  "fields": [
+                    {
+                      "name": "sum(income)",
+                      "expression": "SUM(`income`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(income)",
+                  "displayName": "Income",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "NZD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Income"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_expenses",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cashflow",
+                  "fields": [
+                    {
+                      "name": "sum(expenses)",
+                      "expression": "SUM(`expenses`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(expenses)",
+                  "displayName": "Expenses",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "NZD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Expenses"
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 1,
+            "width": 1,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_remaining",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cashflow",
+                  "fields": [
+                    {
+                      "name": "sum(remaining)",
+                      "expression": "SUM(`remaining`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(remaining)",
+                  "displayName": "Remaining",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "NZD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Remaining",
+                "showDescription": true,
+                "description": "Into the rolling mortgage"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 1,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_pct",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cashflow",
+                  "fields": [
+                    {
+                      "name": "sum(pct_remaining)",
+                      "expression": "SUM(`pct_remaining`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(pct_remaining)",
+                  "displayName": "% remaining",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "% remaining",
+                "showDescription": true,
+                "description": "Remaining \u00f7 income"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 1,
+            "width": 1,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "c_ahead",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "mortgage_now",
+                  "fields": [
+                    {
+                      "name": "sum(ahead_of_schedule)",
+                      "expression": "SUM(`ahead_of_schedule`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(ahead_of_schedule)",
+                  "displayName": "Mortgage ahead of schedule",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "NZD",
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Mortgage ahead of schedule",
+                "showDescription": true,
+                "description": "Scheduled \u2212 actual owing, latest day. Negative = behind."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "mortgage_line",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "mortgage",
+                  "fields": [
+                    {
+                      "name": "balance_date",
+                      "expression": "`balance_date`"
+                    },
+                    {
+                      "name": "scheduled_balance",
+                      "expression": "`scheduled_balance`"
+                    },
+                    {
+                      "name": "actual_balance",
+                      "expression": "`actual_balance`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "balance_date",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Date"
+                },
+                "y": {
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Owing (NZD)"
+                  },
+                  "fields": [
+                    {
+                      "fieldName": "scheduled_balance",
+                      "displayName": "Scheduled"
+                    },
+                    {
+                      "fieldName": "actual_balance",
+                      "displayName": "Actual"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Rolling mortgage: scheduled vs actual balance owing",
+                "showDescription": true,
+                "description": "Actual = bank balance (reconstructed from transactions before daily snapshots began). Lower than scheduled = ahead."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "budget_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "budget",
+                  "fields": [
+                    {
+                      "name": "budget_line",
+                      "expression": "`budget_line`"
+                    },
+                    {
+                      "name": "sum(budget)",
+                      "expression": "SUM(`budget`)"
+                    },
+                    {
+                      "name": "sum(actual)",
+                      "expression": "SUM(`actual`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "budget_line",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Budget line"
+                },
+                "y": {
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "NZD"
+                  },
+                  "fields": [
+                    {
+                      "fieldName": "sum(budget)",
+                      "displayName": "Budget"
+                    },
+                    {
+                      "fieldName": "sum(actual)",
+                      "displayName": "Actual"
+                    }
+                  ]
+                }
+              },
+              "mark": {
+                "layout": "group"
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Budget vs actual by line (expenses)",
+                "showDescription": true,
+                "description": "Month and scenario from the filters above. '(uncategorised)' = no category_map rule yet."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "uncat_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "uncategorised",
+                  "fields": [
+                    {
+                      "name": "txn_date",
+                      "expression": "`txn_date`"
+                    },
+                    {
+                      "name": "amount",
+                      "expression": "`amount`"
+                    },
+                    {
+                      "name": "description",
+                      "expression": "`description`"
+                    },
+                    {
+                      "name": "merchant",
+                      "expression": "`merchant`"
+                    },
+                    {
+                      "name": "nzfcc_category",
+                      "expression": "`nzfcc_category`"
+                    },
+                    {
+                      "name": "txn_type",
+                      "expression": "`txn_type`"
+                    },
+                    {
+                      "name": "is_pending",
+                      "expression": "`is_pending`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "txn_date",
+                    "displayName": "Date"
+                  },
+                  {
+                    "fieldName": "amount",
+                    "displayName": "Amount"
+                  },
+                  {
+                    "fieldName": "description",
+                    "displayName": "Description"
+                  },
+                  {
+                    "fieldName": "merchant",
+                    "displayName": "Merchant"
+                  },
+                  {
+                    "fieldName": "nzfcc_category",
+                    "displayName": "Akahu category"
+                  },
+                  {
+                    "fieldName": "txn_type",
+                    "displayName": "Type"
+                  },
+                  {
+                    "fieldName": "is_pending",
+                    "displayName": "Pending"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Uncategorised transactions",
+                "showDescription": true,
+                "description": "No category_map rule matches these. Add rules to seed/category_map.csv, re-upload, re-run the job."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 19,
+            "width": 6,
+            "height": 8
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    }
+  }
+}
